@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Đồng bộ tự động danh sách repository công khai từ GitHub API sang index.md và _data/repos.json.
 
+Đọc cấu hình mặc định từ _data/portfolio_config.json (mốc ngày, repo ghim, repo ẩn).
 Không cần cài thêm thư viện ngoài (chỉ dùng Python Standard Library).
 """
 
@@ -19,6 +20,33 @@ from pathlib import Path
 from typing import Any
 
 GITHUB_API_BASE = "https://api.github.com"
+
+DEFAULT_PORTFOLIO_CONFIG: dict[str, Any] = {
+    "username": "JotoriAki",
+    "since": "2026-12-30",
+    "sort": "created",
+    "pinned_repos": [],
+    "hidden_repos": [],
+}
+
+
+def load_portfolio_config(config_path: Path) -> dict[str, Any]:
+    config = dict(DEFAULT_PORTFOLIO_CONFIG)
+    if config_path.exists():
+        loaded = json.loads(config_path.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            config.update(loaded)
+    config["pinned_repos"] = [str(r).strip() for r in (config.get("pinned_repos") or []) if str(r).strip()]
+    config["hidden_repos"] = [str(r).strip() for r in (config.get("hidden_repos") or []) if str(r).strip()]
+    return config
+
+
+def save_portfolio_config(config_path: Path, config: dict[str, Any]) -> None:
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+    config_path.write_text(
+        json.dumps(config, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
 
 
 def github_get_json(url: str, token: str | None = None) -> Any:
@@ -77,12 +105,16 @@ def normalize_repos(
     include_archived: bool = False,
     include_meta: bool = False,
     sort_by: str = "created",
+    pinned_repos: list[str] | None = None,
+    hidden_repos: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     since_dt: datetime | None = None
     if since:
         since_dt = datetime.strptime(since, "%Y-%m-%d").replace(tzinfo=timezone.utc)
 
     excluded_names = {username.lower(), f"{username.lower()}.github.io"}
+    hidden_lower = {name.lower() for name in (hidden_repos or [])}
+    pinned_order = {name.lower(): idx for idx, name in enumerate(pinned_repos or [])}
     cleaned: list[dict[str, Any]] = []
 
     for repo in raw_repos:
@@ -92,7 +124,11 @@ def normalize_repos(
             continue
         if not include_archived and repo.get("archived"):
             continue
-        if not include_meta and str(repo.get("name", "")).lower() in excluded_names:
+        repo_name = str(repo.get("name", ""))
+        repo_key = repo_name.lower()
+        if not include_meta and repo_key in excluded_names:
+            continue
+        if repo_key in hidden_lower:
             continue
 
         created_at = repo.get("created_at") or ""
@@ -102,7 +138,7 @@ def normalize_repos(
 
         cleaned.append(
             {
-                "name": repo.get("name", ""),
+                "name": repo_name,
                 "full_name": repo.get("full_name", ""),
                 "html_url": repo.get("html_url", ""),
                 "homepage": (repo.get("homepage") or "").strip(),
@@ -111,6 +147,7 @@ def normalize_repos(
                 "topics": sorted(repo.get("topics") or []),
                 "stargazers_count": int(repo.get("stargazers_count") or 0),
                 "forks_count": int(repo.get("forks_count") or 0),
+                "pinned": repo_key in pinned_order,
                 "created_at": created_at,
                 "pushed_at": repo.get("pushed_at") or "",
                 "updated_at": repo.get("updated_at") or "",
@@ -124,7 +161,32 @@ def normalize_repos(
     else:
         cleaned.sort(key=lambda r: r["created_at"], reverse=True)
 
+    # Đưa các repo được ghim lên đầu theo đúng thứ tự trong pinned_repos
+    if pinned_order:
+        cleaned.sort(key=lambda r: (0, pinned_order[r["name"].lower()]) if r["pinned"] else (1, 0))
+
     return cleaned
+
+
+def diff_repos(old_repos: list[dict[str, Any]], new_repos: list[dict[str, Any]]) -> dict[str, Any]:
+    old_map = {r["name"].lower(): r for r in old_repos if isinstance(r, dict) and r.get("name")}
+    new_map = {r["name"].lower(): r for r in new_repos if isinstance(r, dict) and r.get("name")}
+
+    added = [r["name"] for key, r in new_map.items() if key not in old_map]
+    removed = [r["name"] for key, r in old_map.items() if key not in new_map]
+    updated = [
+        r["name"]
+        for key, r in new_map.items()
+        if key in old_map and old_map[key] != r
+    ]
+    return {
+        "changed": old_repos != new_repos,
+        "total": len(new_repos),
+        "added": added,
+        "removed": removed,
+        "updated": updated,
+        "repos": [r["name"] for r in new_repos],
+    }
 
 
 def format_date_vn(iso_str: str) -> str:
@@ -214,11 +276,14 @@ def render_index_md(
         stars = repo["stargazers_count"]
         forks = repo["forks_count"]
         homepage = repo["homepage"]
+        is_pinned = bool(repo.get("pinned"))
 
-        lines.append('    <article class="repo-card">')
+        card_class = "repo-card pinned" if is_pinned else "repo-card"
+        lines.append(f'    <article class="{card_class}">')
         lines.append("      <div>")
+        pin_badge = '<span class="badge-pinned" title="Dự án nổi bật">Ghim</span> ' if is_pinned else ""
         lines.append(
-            f'        <h3 class="repo-title"><a href="{repo_url}" target="_blank" rel="noopener noreferrer">{name}</a></h3>'
+            f'        <h3 class="repo-title">{pin_badge}<a href="{repo_url}" target="_blank" rel="noopener noreferrer">{name}</a></h3>'
         )
         lines.append(f'        <p class="repo-desc">{desc}</p>')
 
@@ -258,25 +323,94 @@ def render_index_md(
     return "\n".join(lines)
 
 
+def sync_portfolio(
+    project_root: Path,
+    username: str | None = None,
+    since: str | None = None,
+    sort_by: str | None = None,
+    include_forks: bool = False,
+    include_archived: bool = False,
+    include_meta: bool = False,
+    force: bool = False,
+    token: str | None = None,
+) -> dict[str, Any]:
+    data_dir = project_root / "_data"
+    config_file = data_dir / "portfolio_config.json"
+    data_file = data_dir / "repos.json"
+    index_file = project_root / "index.md"
+
+    config = load_portfolio_config(config_file)
+    effective_username = username if username is not None else str(config["username"])
+    effective_since = since if since is not None else (config.get("since") or None)
+    effective_sort = sort_by if sort_by is not None else str(config.get("sort") or "created")
+
+    raw_repos = fetch_all_repos(effective_username, token=token)
+    repos = normalize_repos(
+        raw_repos=raw_repos,
+        username=effective_username,
+        since=effective_since,
+        include_forks=include_forks,
+        include_archived=include_archived,
+        include_meta=include_meta,
+        sort_by=effective_sort,
+        pinned_repos=config["pinned_repos"],
+        hidden_repos=config["hidden_repos"],
+    )
+
+    old_repos: list[dict[str, Any]] = []
+    if data_file.exists():
+        try:
+            loaded_old = json.loads(data_file.read_text(encoding="utf-8"))
+            if isinstance(loaded_old, list):
+                old_repos = loaded_old
+        except json.JSONDecodeError:
+            old_repos = []
+
+    summary = diff_repos(old_repos, repos)
+    summary["username"] = effective_username
+    summary["since"] = effective_since or ""
+
+    new_json = json.dumps(repos, ensure_ascii=False, indent=2) + "\n"
+    old_json = data_file.read_text(encoding="utf-8") if data_file.exists() else None
+
+    if not force and old_json == new_json and index_file.exists():
+        summary["wrote_files"] = False
+        return summary
+
+    data_dir.mkdir(parents=True, exist_ok=True)
+    data_file.write_text(new_json, encoding="utf-8")
+
+    synced_at = datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC")
+    index_content = render_index_md(
+        username=effective_username,
+        repos=repos,
+        synced_at_utc=synced_at,
+    )
+    index_file.write_text(index_content, encoding="utf-8")
+    summary["wrote_files"] = True
+    summary["synced_at"] = synced_at
+    return summary
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Quét các dự án GitHub công khai và tự động cập nhật index.md cho Jekyll."
     )
     parser.add_argument(
         "--username",
-        default=os.environ.get("GITHUB_USERNAME", "JotoriAki"),
-        help="GitHub username cần quét (mặc định: JotoriAki).",
+        default=os.environ.get("GITHUB_USERNAME") or None,
+        help="GitHub username cần quét (mặc định đọc từ _data/portfolio_config.json).",
     )
     parser.add_argument(
         "--since",
-        default=os.environ.get("REPOS_SINCE", "2026-12-30"),
-        help="Chỉ lấy các repo được tạo từ ngày YYYY-MM-DD trở đi (mặc định: 2026-12-30; truyền chuỗi rỗng để lấy tất cả).",
+        default=os.environ.get("REPOS_SINCE"),
+        help="Chỉ lấy các repo được tạo từ ngày YYYY-MM-DD trở đi (truyền chuỗi rỗng để lấy tất cả).",
     )
     parser.add_argument(
         "--sort",
         choices=("created", "updated", "stars"),
-        default="created",
-        help="Tiêu chí sắp xếp dự án (mặc định: created - mới nhất lên đầu).",
+        default=None,
+        help="Tiêu chí sắp xếp dự án (mặc định đọc từ _data/portfolio_config.json).",
     )
     parser.add_argument(
         "--include-forks",
@@ -298,44 +432,43 @@ def main() -> int:
         action="store_true",
         help="Luôn ghi lại index.md kể cả khi dữ liệu repo không thay đổi.",
     )
+    parser.add_argument(
+        "--summary-file",
+        default=None,
+        help="Ghi kết quả tóm tắt dạng JSON ra file (dùng cho thông báo Telegram).",
+    )
     args = parser.parse_args()
 
     project_root = Path(__file__).resolve().parent.parent
-    data_dir = project_root / "_data"
-    data_file = data_dir / "repos.json"
-    index_file = project_root / "index.md"
-
     token = os.environ.get("GITHUB_TOKEN") or None
-    raw_repos = fetch_all_repos(args.username, token=token)
-    repos = normalize_repos(
-        raw_repos=raw_repos,
+
+    summary = sync_portfolio(
+        project_root=project_root,
         username=args.username,
         since=args.since,
+        sort_by=args.sort,
         include_forks=args.include_forks,
         include_archived=args.include_archived,
         include_meta=args.include_meta,
-        sort_by=args.sort,
+        force=args.force,
+        token=token,
     )
 
-    new_json = json.dumps(repos, ensure_ascii=False, indent=2) + "\n"
-    old_json = data_file.read_text(encoding="utf-8") if data_file.exists() else None
+    if args.summary_file:
+        summary_path = Path(args.summary_file)
+        summary_path.parent.mkdir(parents=True, exist_ok=True)
+        summary_path.write_text(
+            json.dumps(summary, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
 
-    if not args.force and old_json == new_json and index_file.exists():
-        print(f"Không có thay đổi mới ({len(repos)} dự án). Giữ nguyên index.md.")
-        return 0
-
-    data_dir.mkdir(parents=True, exist_ok=True)
-    data_file.write_text(new_json, encoding="utf-8")
-
-    synced_at = datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC")
-    index_content = render_index_md(
-        username=args.username,
-        repos=repos,
-        synced_at_utc=synced_at,
-    )
-    index_file.write_text(index_content, encoding="utf-8")
-
-    print(f"Đã cập nhật thành công {len(repos)} dự án của @{args.username} vào index.md và _data/repos.json.")
+    if not summary["wrote_files"]:
+        print(f"Không có thay đổi mới ({summary['total']} dự án). Giữ nguyên index.md.")
+    else:
+        print(
+            f"Đã cập nhật thành công {summary['total']} dự án của @{summary['username']} "
+            "vào index.md và _data/repos.json."
+        )
     return 0
 
 

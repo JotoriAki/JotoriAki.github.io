@@ -23,15 +23,16 @@ jobs:
           python-version: "3.12"
 
       - name: Fetch latest public repos and update index.md
+        id: sync
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_USERNAME: JotoriAki
-          REPOS_SINCE: "2026-12-30"
-        run: python3 scripts/sync_repos.py
+        run: python3 scripts/sync_repos.py --summary-file /tmp/sync_summary.json
 
       - name: Commit and push updates if changed
+        id: commit
         run: |
           if git diff --quiet && [ -z "$(git status --porcelain)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "Không có dự án mới hoặc thay đổi nào."
             exit 0
           fi
@@ -40,3 +41,40 @@ jobs:
           git add index.md _data/repos.json
           git commit -m "chore: auto-sync GitHub projects"
           git push
+          COMMIT_SHA=$(git rev-parse HEAD)
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "commit_sha=$COMMIT_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Notify Telegram on project changes
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SITE_URL: "https://jotoriaki.github.io/"
+          RUN_URL: "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          COMMIT_URL: "https://github.com/${{ github.repository }}/commit/${{ steps.commit.outputs.commit_sha }}"
+        run: python3 scripts/telegram_notify.py --sync-summary /tmp/sync_summary.json --only-if-changed
+
+      - name: Notify Telegram on sync failure
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_URL: "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        run: |
+          python3 -c '
+          import html, os, sys
+          sys.path.insert(0, "scripts")
+          from telegram_notify import parse_chat_ids, send_telegram_message
+          token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+          chat_ids = parse_chat_ids(os.environ.get("TELEGRAM_CHAT_ID"))
+          if token and chat_ids:
+              run_url = html.escape(os.environ.get("RUN_URL", ""), quote=True)
+              msg = (
+                  "<b>❌ Đồng bộ GitHub Projects thất bại</b>\n"
+                  f"🔗 <a href=\"{run_url}\">Xem log lỗi trên GitHub Actions</a>"
+              )
+              send_telegram_message(token, chat_ids, msg)
+          else:
+              print("Bỏ qua gửi Telegram: chưa cấu hình secrets.")
+          '

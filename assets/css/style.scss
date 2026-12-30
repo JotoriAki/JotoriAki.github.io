@@ -167,6 +167,24 @@ a:hover {
   transform: translateY(-2px);
 }
 
+.repo-card.pinned {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent-bg);
+}
+
+.badge-pinned {
+  display: inline-block;
+  background: var(--accent-bg);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  padding: 0.05rem 0.45rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  vertical-align: middle;
+  margin-right: 0.25rem;
+}
+
 .repo-title {
   margin: 0 0 0.5rem;
   font-size: 1.1rem;

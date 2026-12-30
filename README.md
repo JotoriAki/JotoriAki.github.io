@@ -1,45 +1,65 @@
 # Portfolio Dự Án Mã Nguồn Mở — Thiên Tân (JotoriAki)
 
-Trang web portfolio tĩnh xây dựng bằng **Jekyll + GitHub Pages**, tự động đồng bộ danh sách các dự án công khai từ GitHub API và tối ưu sẵn SEO (`jekyll-seo-tag`, `jekyll-sitemap`, `jekyll-feed`, `robots.txt` và JSON-LD `SoftwareSourceCode`).
+Trang web portfolio tĩnh xây dựng bằng **Jekyll + GitHub Pages**, tự động đồng bộ danh sách các dự án công khai từ GitHub API, tối ưu sẵn SEO và tích hợp **Bot Telegram** để theo dõi và điều khiển trực tiếp.
 
 ## Cấu trúc dự án
 
-- `_config.yml`: Cấu hình Jekyll, SEO, Open Graph và mã xác thực Google Search Console.
-- `_layouts/default.html` & `assets/css/style.scss`: Giao diện responsive hỗ trợ chế độ Sáng/Tối.
+- `_config.yml`: Cấu hình Jekyll, SEO, Open Graph.
+- `_data/portfolio_config.json`: Cấu hình do bot quản lý (`since`, `sort`, `pinned_repos`, `hidden_repos`).
+- `_layouts/default.html` & `assets/css/style.scss`: Giao diện responsive hỗ trợ chế độ Sáng/Tối và thẻ dự án ghim.
 - `scripts/sync_repos.py`: Script Python (không cần cài thư viện ngoài) quét GitHub API và cập nhật `index.md` cùng `_data/repos.json`.
-- `.github/workflows/sync-projects.yml`: GitHub Actions tự động chạy mỗi 6 giờ (hoặc bấm tay) để cập nhật khi có dự án mới.
+- `scripts/telegram_notify.py`: Gửi thông báo tự động từ GitHub Actions sang Telegram.
+- `scripts/telegram_bot.py`: Bot Telegram tương tác 2 chiều (long polling) chạy trên máy cá nhân hoặc VPS.
+- `.github/workflows/sync-projects.yml`: GitHub Actions tự động đồng bộ mỗi 6 giờ và báo Telegram khi có thay đổi hoặc lỗi.
+- `.github/workflows/pages-notify.yml`: Báo Telegram mỗi khi GitHub Pages build/deploy xong.
 - `robots.txt`: Khai báo `Sitemap` cho Googlebot.
 
-## Chạy cập nhật thủ công trên máy
+## Cấu hình Bot Telegram
+
+### 1. Thông báo tự động qua GitHub Actions (không cần server)
+
+Trên GitHub, vào **Settings → Secrets and variables → Actions → New repository secret** và thêm 2 secret sau:
+
+- `TELEGRAM_BOT_TOKEN`: Token bot lấy từ `@BotFather`.
+- `TELEGRAM_CHAT_ID`: Chat ID số của bạn (hỗ trợ nhiều ID cách nhau bởi dấu phẩy).
+
+Sau khi thêm xong:
+- Khi workflow **Sync GitHub Projects** phát hiện dự án mới/cập nhật/bị gỡ (hoặc bị lỗi), bot sẽ gửi tin nhắn ngay.
+- Khi **GitHub Pages** deploy thành công hoặc thất bại, bot sẽ gửi tin nhắn kèm link xem trang web và Actions Log.
+
+### 2. Bot tương tác 2 chiều (chạy trên máy hoặc VPS)
 
 ```bash
-# Đồng bộ các repo công khai được tạo từ 2026-12-30 trở đi (mặc định)
-python3 scripts/sync_repos.py
-
-# Hoặc đổi mốc ngày lọc tùy ý:
-python3 scripts/sync_repos.py --since 2026-12-30
+cp .env.example .env
+# Mở .env và điền TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (và tùy chọn GITHUB_TOKEN)
+python3 scripts/telegram_bot.py
 ```
 
-## Bước 4: Đưa trang web lên GitHub Pages (Publish)
+> Lưu ý: file `.env` đã được đưa vào `.gitignore` để không bao giờ bị push lên GitHub. Máy/VPS chạy bot cần đã đăng nhập Git có quyền push vào `JotoriAki/JotoriAki.github.io`.
 
-1. Tạo một repository **Public** mới trên GitHub với đúng tên: **`JotoriAki.github.io`**.
-2. Đẩy mã nguồn này lên nhánh `main`:
+### Danh sách lệnh Telegram
 
-   ```bash
-   git remote add origin https://github.com/JotoriAki/JotoriAki.github.io.git
-   git push -u origin main
-   ```
+| Lệnh | Chức năng |
+| --- | --- |
+| `/status` | Kiểm tra HTTP trang chủ, `sitemap.xml`, `robots.txt`, `feed.xml` & Actions gần nhất |
+| `/sync` | Quét GitHub, cập nhật `index.md` và push lên GitHub ngay lập tức |
+| `/list` | Xem các dự án đang hiển thị, đang ghim và đang ẩn |
+| `/hide <repo>` | Ẩn dự án khỏi trang web |
+| `/show <repo>` | Hiện lại dự án đã ẩn |
+| `/pin <repo>` | Ghim dự án lên đầu trang (có nhãn **Ghim**) |
+| `/unpin <repo>` | Bỏ ghim dự án |
+| `/since [YYYY-MM-DD\|all]` | Xem hoặc đổi mốc ngày lọc repository |
+| `/title <text>` | Cập nhật `title` trong `_config.yml` |
+| `/desc <text>` | Cập nhật `description` SEO trong `_config.yml` |
+| `/config` | Xem toàn bộ cấu hình hiện tại |
+| `/help` | Hiển thị hướng dẫn các lệnh |
 
-3. Vào **Settings → Pages** của repo `JotoriAki.github.io`:
-   - Mục **Build and deployment → Source**: chọn **Deploy from a branch** → nhánh `main`, thư mục `/ (root)`.
-4. Vào **Settings → Actions → General → Workflow permissions**:
-   - Chọn **Read and write permissions** để workflow `Sync GitHub Projects` có quyền tự commit khi có repo mới.
-5. Sau khoảng 1–2 phút, trang web sẽ hoạt động tại: `https://jotoriaki.github.io/`
+## Chạy cập nhật thủ công
 
-## Bước 3: Xác thực Google Search Console & nộp Sitemap
+```bash
+# Đồng bộ theo cấu hình trong _data/portfolio_config.json
+python3 scripts/sync_repos.py
 
-1. Truy cập [Google Search Console](https://search.google.com/search-console) và thêm tài sản kiểu **URL prefix**: `https://jotoriaki.github.io/`.
-2. Chọn phương thức xác thực **HTML tag**, sao chép chuỗi giá trị trong `content="..."`.
-3. Dán chuỗi đó vào trường `google_site_verification` trong `_config.yml`, commit và push lên GitHub.
-4. Đợi GitHub Pages build xong (~1 phút), quay lại Google Search Console bấm **Verify**.
-5. Vào mục **Sitemaps**, nhập `sitemap.xml` rồi bấm **Submit** để Google index nhanh toàn bộ trang web.
+# Hoặc ghi đè mốc ngày tạm thời:
+python3 scripts/sync_repos.py --since 2026-12-30
+```

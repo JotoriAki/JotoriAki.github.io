@@ -1,0 +1,61 @@
+name: Notify Telegram on Pages Deploy
+
+on:
+  workflow_run:
+    workflows: ["pages-build-deployment"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Send Telegram deploy notification
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_MSG: ${{ github.event.workflow_run.head_commit.message }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          SITE_URL: "https://jotoriaki.github.io/"
+        run: |
+          python3 -c '
+          import html, os, sys
+          sys.path.insert(0, "scripts")
+          from telegram_notify import parse_chat_ids, send_telegram_message
+          token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+          chat_ids = parse_chat_ids(os.environ.get("TELEGRAM_CHAT_ID"))
+          if not token or not chat_ids:
+              print("Bỏ qua gửi Telegram: chưa cấu hình TELEGRAM_BOT_TOKEN hoặc TELEGRAM_CHAT_ID.")
+              sys.exit(0)
+          conclusion = os.environ.get("CONCLUSION", "unknown")
+          short_sha = html.escape(os.environ.get("HEAD_SHA", "")[:7])
+          first_line = os.environ.get("HEAD_MSG", "").splitlines()
+          commit_msg = html.escape(first_line[0][:140]) if first_line else ""
+          run_url = html.escape(os.environ.get("RUN_URL", ""), quote=True)
+          site_url = html.escape(os.environ.get("SITE_URL", ""), quote=True)
+          if conclusion == "success":
+              header = "<b>✅ GitHub Pages deploy thành công</b>"
+          else:
+              header = f"<b>❌ GitHub Pages deploy: {html.escape(conclusion)}</b>"
+          lines = [header]
+          if short_sha:
+              detail = f"• Commit: <code>{short_sha}</code>"
+              if commit_msg:
+                  detail += f" — {commit_msg}"
+              lines.append(detail)
+          lines.append(f"🔗 <a href=\"{site_url}\">Xem trang web</a> | <a href=\"{run_url}\">Actions Log</a>")
+          send_telegram_message(token, chat_ids, "\n".join(lines))
+          print("Đã gửi thông báo deploy tới Telegram.")
+          '
