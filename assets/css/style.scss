@@ -918,20 +918,20 @@ code,
   color: var(--text);
 }
 
-/* Scroll Reveal */
-.reveal {
+/* Scroll Reveal (progressive enhancement: visible by default if JS hasn't run) */
+.js-reveal .reveal {
   opacity: 0;
   transform: translateY(18px);
   transition: opacity 0.55s ease, transform 0.55s ease;
 }
 
-.reveal.in-view {
+.js-reveal .reveal.in-view {
   opacity: 1;
   transform: translateY(0);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal {
+  .js-reveal .reveal {
     opacity: 1;
     transform: none;
     transition: none;

@@ -36,9 +36,10 @@
     });
   }
 
-  // Subtle scroll reveal
+  // Subtle scroll reveal (progressive enhancement)
   const revealItems = document.querySelectorAll(".reveal");
   if ("IntersectionObserver" in window && revealItems.length) {
+    root.classList.add("js-reveal");
     const observer = new IntersectionObserver(
       function (entries) {
         entries.forEach(function (entry) {
@@ -48,7 +49,7 @@
           }
         });
       },
-      { threshold: 0.12 }
+      { threshold: 0.08 }
     );
     revealItems.forEach(function (el) {
       observer.observe(el);
