@@ -1,0 +1,29 @@
+[
+  {
+    "name": "tokenwatch",
+    "full_name": "JotoriAki/tokenwatch",
+    "html_url": "https://github.com/JotoriAki/tokenwatch",
+    "homepage": "",
+    "description": "Local-first LLM cost firewall, runaway-loop circuit breaker & live trace inspector for AI coding agents. Zero runtime dependencies.",
+    "language": "TypeScript",
+    "topics": [
+      "ai-agents",
+      "anthropic",
+      "circuit-breaker",
+      "claude-code",
+      "cost-tracking",
+      "devtools",
+      "gemini",
+      "llm",
+      "observability",
+      "openai",
+      "proxy",
+      "typescript"
+    ],
+    "stargazers_count": 1,
+    "forks_count": 0,
+    "created_at": "2026-12-30T05:24:11Z",
+    "pushed_at": "2026-12-30T05:30:20Z",
+    "updated_at": "2026-12-30T05:33:14Z"
+  }
+]

@@ -1,0 +1,35 @@
+title: "Thiên Tân (JotoriAki) — Danh mục dự án mã nguồn mở"
+tagline: "Tổng hợp các dự án mã nguồn mở & phần mềm mới nhất của Thiên Tân"
+description: "Portfolio chính thức của Thiên Tân (JotoriAki) — tổng hợp tự động các dự án mã nguồn mở mới nhất trên GitHub."
+author:
+  name: "Thiên Tân"
+  url: "https://github.com/JotoriAki"
+
+# Quan trọng cho GitHub Pages (user site): url phải là domain trang web, baseurl để trống
+url: "https://jotoriaki.github.io"
+baseurl: ""
+lang: vi_VN
+
+# Theme & Plugins được GitHub Pages hỗ trợ sẵn
+theme: jekyll-theme-minimal
+plugins:
+  - jekyll-seo-tag
+  - jekyll-sitemap
+  - jekyll-feed
+
+# Cấu hình SEO / Social (dùng bởi jekyll-seo-tag)
+social:
+  name: "Thiên Tân (JotoriAki)"
+  links:
+    - "https://github.com/JotoriAki"
+
+# Dán mã xác thực từ Google Search Console vào đây (chỉ phần content="...")
+google_site_verification: ""
+
+# Loại trừ các file script/cấu hình không cần build ra web
+exclude:
+  - scripts/
+  - README.md
+  - Gemfile
+  - Gemfile.lock
+  - .gitignore

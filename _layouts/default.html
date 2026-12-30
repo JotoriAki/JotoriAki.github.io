@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% if site.google_site_verification and site.google_site_verification != "" %}
+  <meta name="google-site-verification" content="{{ site.google_site_verification }}">
+  {% endif %}
+  {% seo %}
+  <link rel="alternate" type="application/atom+xml" title="{{ site.title }}" href="{{ '/feed.xml' | relative_url }}">
+  <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
+</head>
+<body>
+  <div class="site-wrapper">
+    <header class="site-header">
+      <div class="header-inner">
+        <img
+          class="avatar"
+          src="https://avatars.githubusercontent.com/u/192991499?v=4"
+          alt="Avatar của Thiên Tân (JotoriAki)"
+          width="88"
+          height="88"
+          loading="eager"
+        >
+        <div class="header-text">
+          <h1><a href="{{ '/' | relative_url }}">{{ site.author.name | default: site.title }}</a></h1>
+          <p class="subtitle">{{ site.description }}</p>
+          <nav class="header-links" aria-label="Liên kết chính">
+            <a class="btn-primary" href="{{ site.author.url }}" target="_blank" rel="noopener noreferrer">GitHub (@JotoriAki)</a>
+            <a class="btn-secondary" href="{{ '/sitemap.xml' | relative_url }}">Sitemap</a>
+            <a class="btn-secondary" href="{{ '/feed.xml' | relative_url }}">RSS Feed</a>
+          </nav>
+        </div>
+      </div>
+    </header>
+
+    <main class="site-main">
+      {{ content }}
+    </main>
+
+    <footer class="site-footer">
+      <p>
+        &copy; {{ 'now' | date: '%Y' }} {{ site.author.name }} &middot;
+        Tự động đồng bộ từ <a href="{{ site.author.url }}" target="_blank" rel="noopener noreferrer">GitHub</a>
+        và vận hành trên GitHub Pages.
+      </p>
+    </footer>
+  </div>
+</body>
+</html>
