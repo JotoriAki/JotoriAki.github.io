@@ -1,17 +1,16 @@
-title: "Thiên Tân (JotoriAki) — Danh mục dự án mã nguồn mở"
-tagline: "Tổng hợp các dự án mã nguồn mở & phần mềm mới nhất của Thiên Tân"
-description: "Portfolio chính thức của Thiên Tân (JotoriAki) — tổng hợp tự động các dự án mã nguồn mở mới nhất trên GitHub."
+title: "Thiên Tân — Software Engineer & AI Tooling"
+tagline: "Xây dựng công cụ AI, hệ thống backend và sản phẩm phần mềm bền vững"
+description: "Trang cá nhân chính thức của Thiên Tân (JotoriAki) — kỹ sư phần mềm tập trung vào AI agent tooling, observability, kiến trúc local-first và tự động hóa."
 author:
   name: "Thiên Tân"
   url: "https://github.com/JotoriAki"
 
-# Quan trọng cho GitHub Pages (user site): url phải là domain trang web, baseurl để trống
+# Domain GitHub Pages (user site)
 url: "https://jotoriaki.github.io"
 baseurl: ""
 lang: vi_VN
 
 # Theme & Plugins được GitHub Pages hỗ trợ sẵn
-theme: jekyll-theme-minimal
 plugins:
   - jekyll-seo-tag
   - jekyll-sitemap
@@ -19,11 +18,11 @@ plugins:
 
 # Cấu hình SEO / Social (dùng bởi jekyll-seo-tag)
 social:
-  name: "Thiên Tân (JotoriAki)"
+  name: "Thiên Tân"
   links:
     - "https://github.com/JotoriAki"
 
-# Dán mã xác thực từ Google Search Console vào đây (chỉ phần content="...")
+# Dán mã xác thực từ Google Search Console vào đây (nếu dùng HTML tag)
 google_site_verification: ""
 
 # Loại trừ các file script/cấu hình không cần build ra web

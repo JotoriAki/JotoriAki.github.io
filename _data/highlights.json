@@ -1,0 +1,14 @@
+{
+  "tokenwatch": {
+    "display_name": "TokenWatch",
+    "category": "AI Infrastructure · Local-First",
+    "summary": "Tường lửa chi phí LLM, cơ chế ngắt vòng lặp mất kiểm soát (circuit breaker) và bảng điều khiển trace thời gian thực dành cho các AI coding agent như Claude Code, Codex CLI, Cursor hay Aider.",
+    "highlights": [
+      "Giới hạn ngân sách USD theo giờ, ngày và từng phiên — chặn yêu cầu vượt trần ngay tại máy bằng HTTP 429.",
+      "Tự động phát hiện vòng lặp lỗi bằng fingerprinting prompt và ngắt mạch an toàn trong cửa sổ trượt.",
+      "Phân tách chi tiết token theo System Prompt, Tool Schemas, Lịch sử hội thoại và Prompt hiện tại.",
+      "Hoàn toàn local-first, hỗ trợ OpenAI, Anthropic, Gemini với 0 runtime dependencies."
+    ],
+    "stack": ["TypeScript", "Node.js 20+", "Streaming Proxy", "Observability"]
+  }
+}
